@@ -1,0 +1,130 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#047857">
+  <title>Leaderboard | CashPlay</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="site-header">
+    <a class="brand" href="index.html">Cash<span>Play</span></a>
+    <a class="button button-secondary" href="dashboard.html">Dashboard</a>
+  </header>
+
+  <main class="container dashboard-page">
+    <section class="page-heading">
+      <h1>CashPlay Leaderboard</h1>
+      <p>See how players rank by virtual points.</p>
+    </section>
+
+    <div id="leaderboardMessage" class="message" role="alert" hidden></div>
+
+    <section class="content-card">
+      <div class="section-heading">
+        <h2>Top Players</h2>
+        <button id="refreshButton" class="button button-secondary">
+          Refresh
+        </button>
+      </div>
+
+      <div class="table-responsive">
+        <table>
+          <thead>
+            <tr>
+              <th>Rank</th>
+              <th>Player</th>
+              <th>Virtual Points</th>
+            </tr>
+          </thead>
+          <tbody id="leaderboardList">
+            <tr>
+              <td colspan="3">Loading leaderboard...</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <p class="small-text">
+        Rankings are based on virtual points. Points are not cash and cannot
+        automatically be exchanged for money.
+      </p>
+    </section>
+  </main>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="config.js"></script>
+  <script src="app.js"></script>
+
+  <script>
+    const leaderboardList = document.getElementById("leaderboardList");
+    const leaderboardMessage = document.getElementById("leaderboardMessage");
+
+    function escapeHTML(value) {
+      return String(value ?? "").replace(/[&<>"']/g, function(character) {
+        return {
+          "&": "&amp;",
+          "<": "&lt;",
+          ">": "&gt;",
+          '"': "&quot;",
+          "'": "&#39;"
+        }[character];
+      });
+    }
+
+    async function loadLeaderboard() {
+      leaderboardMessage.hidden = true;
+      leaderboardList.innerHTML =
+        '<tr><td colspan="3">Loading leaderboard...</td></tr>';
+
+      try {
+        const session = await window.CashPlay.getSession();
+
+        if (!session) {
+          window.location.href = "login.html";
+          return;
+        }
+
+        const result = await window.CashPlay.leaderboard();
+
+        if (result.error) {
+          throw result.error;
+        }
+
+        const players = result.data?.leaderboard || [];
+
+        if (!players.length) {
+          leaderboardList.innerHTML =
+            '<tr><td colspan="3">No players on the leaderboard yet.</td></tr>';
+          return;
+        }
+
+        leaderboardList.innerHTML = players.map(function(player, index) {
+          return `
+            <tr>
+              <td>${index + 1}</td>
+              <td>${escapeHTML(player.full_name || "CashPlay Player")}</td>
+              <td>${Number(player.points || 0).toLocaleString()}</td>
+            </tr>
+          `;
+        }).join("");
+
+      } catch (error) {
+        leaderboardList.innerHTML =
+          '<tr><td colspan="3">Unable to load leaderboard.</td></tr>';
+
+        leaderboardMessage.textContent =
+          error.message || "Could not load leaderboard.";
+        leaderboardMessage.hidden = false;
+      }
+    }
+
+    document.getElementById("refreshButton")
+      .addEventListener("click", loadLeaderboard);
+
+    loadLeaderboard();
+  </script>
+</body>
+</html>
