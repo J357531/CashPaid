@@ -1,0 +1,143 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#047857">
+  <title>Delete Account | CashPlay</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="site-header">
+    <a class="brand" href="index.html">Cash<span>Play</span></a>
+    <a class="button button-secondary" href="account.html">My Account</a>
+  </header>
+
+  <main class="container auth-page">
+    <section class="auth-card">
+      <h1>Delete My Account</h1>
+
+      <p>
+        You can request permanent deletion of your CashPlay account and
+        associated personal information.
+      </p>
+
+      <div id="deleteMessage" class="message" role="alert" hidden></div>
+
+      <div class="content-card">
+        <h2>Before you continue</h2>
+        <ul>
+          <li>Account access may be permanently lost.</li>
+          <li>Unused virtual points may be forfeited.</li>
+          <li>Pending withdrawals may need to be resolved first.</li>
+          <li>Some records may be retained where legally required.</li>
+        </ul>
+      </div>
+
+      <form id="deleteForm">
+        <label for="confirmation">
+          Type DELETE MY ACCOUNT to confirm your request
+        </label>
+
+        <input
+          id="confirmation"
+          type="text"
+          placeholder="DELETE MY ACCOUNT"
+          autocomplete="off"
+          required
+        >
+
+        <label class="checkbox-label">
+          <input id="confirmCheckbox" type="checkbox" required>
+          I understand that account deletion may be permanent.
+        </label>
+
+        <button id="deleteButton" class="button button-primary button-full" type="submit">
+          Request Account Deletion
+        </button>
+      </form>
+
+      <p class="small-text">
+        If you do not want to continue, return to your account page.
+      </p>
+    </section>
+  </main>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="config.js"></script>
+  <script src="app.js"></script>
+
+  <script>
+    const deleteForm = document.getElementById("deleteForm");
+    const deleteButton = document.getElementById("deleteButton");
+    const deleteMessage = document.getElementById("deleteMessage");
+
+    function showMessage(message, success = false) {
+      deleteMessage.textContent = message;
+      deleteMessage.hidden = false;
+      deleteMessage.className = success
+        ? "message message-success"
+        : "message message-error";
+    }
+
+    async function checkLogin() {
+      const session = await window.CashPlay.getSession();
+
+      if (!session) {
+        window.location.href = "login.html";
+      }
+    }
+
+    deleteForm.addEventListener("submit", async function(event) {
+      event.preventDefault();
+
+      const confirmation =
+        document.getElementById("confirmation").value.trim();
+
+      const checked =
+        document.getElementById("confirmCheckbox").checked;
+
+      if (confirmation !== "DELETE MY ACCOUNT" || !checked) {
+        showMessage("Please enter the exact confirmation phrase and tick the checkbox.");
+        return;
+      }
+
+      const accepted = window.confirm(
+        "Are you absolutely sure you want to request permanent account deletion?"
+      );
+
+      if (!accepted) return;
+
+      deleteButton.disabled = true;
+      deleteButton.textContent = "Submitting request...";
+
+      try {
+        const result = await window.CashPlay.api("/api/account", {
+          method: "DELETE"
+        });
+
+        if (result.error) throw result.error;
+
+        await window.CashPlay.logout();
+
+        showMessage(
+          "Your account deletion request has been processed.",
+          true
+        );
+
+        setTimeout(function() {
+          window.location.href = "index.html";
+        }, 2000);
+
+      } catch (error) {
+        showMessage(error.message || "Could not process your deletion request.");
+        deleteButton.disabled = false;
+        deleteButton.textContent = "Request Account Deletion";
+      }
+    });
+
+    checkLogin();
+  </script>
+</body>
+</html>
