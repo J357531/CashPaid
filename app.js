@@ -1,4 +1,3 @@
-
 (() => {
   const config = window.CASHPLAY_CONFIG || {};
 
@@ -39,6 +38,18 @@
       const { data, error } = await supabase.auth.signInWithPassword({
         email,
         password
+      });
+
+      if (error) throw error;
+      return data;
+    },
+
+    async loginWithGoogle() {
+      const { data, error } = await supabase.auth.signInWithOAuth({
+        provider: 'google',
+        options: {
+          redirectTo: window.location.origin + '/dashboard.html'
+        }
       });
 
       if (error) throw error;
@@ -150,7 +161,6 @@
     }
   };
 
-  // Shared form feedback.
   window.showMessage = function (element, message, isError = false) {
     if (!element) return;
 
@@ -161,6 +171,54 @@
 
     element.hidden = false;
   };
+
+  // Add Google login to registration and login pages.
+  function addGoogleLoginButton() {
+    const currentPage = window.location.pathname.split('/').pop();
+
+    if (currentPage !== 'login.html' && currentPage !== 'register.html') {
+      return;
+    }
+
+    const form = document.querySelector(
+      '#loginForm, #registerForm'
+    );
+
+    if (!form) return;
+
+    const googleButton = document.createElement('button');
+
+    googleButton.type = 'button';
+    googleButton.textContent = 'Continue with Google';
+
+    googleButton.style.width = '100%';
+    googleButton.style.padding = '13px';
+    googleButton.style.marginBottom = '18px';
+    googleButton.style.border = '1px solid #d1d5db';
+    googleButton.style.borderRadius = '8px';
+    googleButton.style.background = '#ffffff';
+    googleButton.style.color = '#111827';
+    googleButton.style.fontSize = '15px';
+    googleButton.style.fontWeight = '600';
+    googleButton.style.cursor = 'pointer';
+
+    googleButton.addEventListener('click', async () => {
+      googleButton.disabled = true;
+      googleButton.textContent = 'Connecting to Google...';
+
+      try {
+        await window.CashPlay.loginWithGoogle();
+      } catch (error) {
+        alert(error.message || 'Google login failed.');
+        googleButton.disabled = false;
+        googleButton.textContent = 'Continue with Google';
+      }
+    });
+
+    form.parentNode.insertBefore(googleButton, form);
+  }
+
+  addGoogleLoginButton();
 
   // Protect pages that require authentication.
   async function protectPage() {
