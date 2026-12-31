@@ -1,0 +1,175 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#047857">
+  <title>Dashboard | CashPlay</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="site-header">
+    <a class="brand" href="index.html">Cash<span>Play</span></a>
+    <button class="button button-secondary" id="logoutButton">Logout</button>
+  </header>
+
+  <main class="container dashboard-page">
+    <section class="page-heading">
+      <h1>My Dashboard</h1>
+      <p id="welcomeMessage">Welcome to CashPlay!</p>
+    </section>
+
+    <div id="dashboardMessage" class="message" role="alert" hidden></div>
+
+    <section class="dashboard-grid">
+      <article class="stat-card">
+        <h3>Cash Balance</h3>
+        <p id="cashBalance">GH₵0.00</p>
+      </article>
+
+      <article class="stat-card">
+        <h3>Virtual Points</h3>
+        <p id="pointsBalance">0</p>
+      </article>
+
+      <article class="stat-card">
+        <h3>Pending Withdrawals</h3>
+        <p id="pendingWithdrawals">GH₵0.00</p>
+      </article>
+    </section>
+
+    <section class="content-card">
+      <h2>Daily Check-in</h2>
+      <p>Check in daily to collect virtual points.</p>
+      <button id="checkinButton" class="button button-primary">
+        Claim Daily Points
+      </button>
+      <p id="checkinMessage" class="small-text"></p>
+    </section>
+
+    <section class="content-card">
+      <h2>Explore CashPlay</h2>
+      <div class="dashboard-links">
+        <a class="dashboard-link" href="offers.html">
+          <strong>Offers and Challenges</strong>
+          <span>Explore available activities.</span>
+        </a>
+
+        <a class="dashboard-link" href="wallet.html">
+          <strong>My Wallet</strong>
+          <span>View your wallet balance.</span>
+        </a>
+
+        <a class="dashboard-link" href="withdraw.html">
+          <strong>Withdraw</strong>
+          <span>Request an eligible cash withdrawal.</span>
+        </a>
+
+        <a class="dashboard-link" href="transactions.html">
+          <strong>Transactions</strong>
+          <span>View your wallet history.</span>
+        </a>
+
+        <a class="dashboard-link" href="leaderboard.html">
+          <strong>Leaderboard</strong>
+          <span>See player rankings.</span>
+        </a>
+
+        <a class="dashboard-link" href="account.html">
+          <strong>My Account</strong>
+          <span>Manage your account details.</span>
+        </a>
+      </div>
+    </section>
+  </main>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="config.js"></script>
+  <script src="app.js"></script>
+
+  <script>
+    const dashboardMessage = document.getElementById("dashboardMessage");
+    const checkinMessage = document.getElementById("checkinMessage");
+    const checkinButton = document.getElementById("checkinButton");
+
+    function showDashboardMessage(message) {
+      dashboardMessage.textContent = message;
+      dashboardMessage.hidden = false;
+    }
+
+    function formatMoney(amount) {
+      return "GH₵" + Number(amount || 0).toFixed(2);
+    }
+
+    async function loadDashboard() {
+      try {
+        const session = await window.CashPlay.getSession();
+
+        if (!session) {
+          window.location.href = "login.html";
+          return;
+        }
+
+        const result = await window.CashPlay.summary();
+
+        if (result.error) {
+          throw result.error;
+        }
+
+        const data = result.data || {};
+        const profile = data.profile || {};
+        const wallet = data.wallet || {};
+
+        document.getElementById("welcomeMessage").textContent =
+          "Welcome, " + (profile.full_name || "Player") + "!";
+
+        document.getElementById("cashBalance").textContent =
+          formatMoney(wallet.cash_balance);
+
+        document.getElementById("pointsBalance").textContent =
+          Number(profile.points || 0).toLocaleString();
+
+        document.getElementById("pendingWithdrawals").textContent =
+          formatMoney(wallet.pending_balance);
+
+      } catch (error) {
+        showDashboardMessage(error.message || "Could not load your dashboard.");
+      }
+    }
+
+    checkinButton.addEventListener("click", async function() {
+      checkinButton.disabled = true;
+      checkinButton.textContent = "Please wait...";
+      checkinMessage.textContent = "";
+
+      try {
+        const result = await window.CashPlay.dailyCheckin();
+
+        if (result.error) {
+          throw result.error;
+        }
+
+        checkinMessage.textContent =
+          result.data?.message || "Daily check-in completed!";
+
+        await loadDashboard();
+
+      } catch (error) {
+        checkinMessage.textContent =
+          error.message || "Daily check-in failed.";
+      } finally {
+        checkinButton.disabled = false;
+        checkinButton.textContent = "Claim Daily Points";
+      }
+    });
+
+    document.getElementById("logoutButton").addEventListener("click", async function() {
+      await window.CashPlay.logout();
+      window.location.href = "login.html";
+    });
+
+    loadDashboard();
+  </script>
+</body>
+</html>
