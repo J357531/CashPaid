@@ -1,0 +1,416 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#047857">
+  <title>Admin Dashboard | CashPlay</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="site-header">
+    <a class="brand" href="index.html">Cash<span>Play</span></a>
+    <button id="logoutButton" class="button button-secondary">Logout</button>
+  </header>
+
+  <main class="container dashboard-page">
+    <section class="page-heading">
+      <h1>CashPlay Administration</h1>
+      <p>Manage activities, review submissions and withdrawals.</p>
+    </section>
+
+    <div id="adminMessage" class="message" role="alert" hidden></div>
+
+    <section class="dashboard-grid">
+      <article class="stat-card">
+        <h3>Total Users</h3>
+        <p id="totalUsers">0</p>
+      </article>
+      <article class="stat-card">
+        <h3>Pending Submissions</h3>
+        <p id="pendingSubmissions">0</p>
+      </article>
+      <article class="stat-card">
+        <h3>Pending Withdrawals</h3>
+        <p id="pendingWithdrawals">0</p>
+      </article>
+    </section>
+
+    <section class="content-card">
+      <h2>Create New Offer</h2>
+
+      <form id="offerForm">
+        <label for="offerTitle">Offer title</label>
+        <input id="offerTitle" type="text" maxlength="120" required>
+
+        <label for="offerDescription">Description</label>
+        <textarea id="offerDescription" rows="4" required></textarea>
+
+        <label for="offerCategory">Category</label>
+        <input id="offerCategory" type="text" placeholder="Games, Surveys, Challenges">
+
+        <label for="rewardType">Reward type</label>
+        <select id="rewardType" required>
+          <option value="points">Virtual points</option>
+          <option value="cash">Cash reward</option>
+        </select>
+
+        <div id="pointsField">
+          <label for="rewardPoints">Virtual points reward</label>
+          <input id="rewardPoints" type="number" min="1" value="100">
+        </div>
+
+        <div id="cashField" hidden>
+          <label for="rewardAmount">Cash reward (GH₵)</label>
+          <input id="rewardAmount" type="number" min="0.01" step="0.01">
+        </div>
+
+        <button class="button button-primary button-full" type="submit">
+          Create Offer
+        </button>
+      </form>
+    </section>
+
+    <section class="content-card">
+      <h2>Manage Offers</h2>
+      <div id="offersList">Loading offers...</div>
+    </section>
+
+    <section class="content-card">
+      <h2>Review Submissions</h2>
+      <div id="submissionsList">Loading submissions...</div>
+    </section>
+
+    <section class="content-card">
+      <h2>Review Withdrawals</h2>
+      <div id="withdrawalsList">Loading withdrawals...</div>
+    </section>
+
+    <button id="refreshAdmin" class="button button-secondary">
+      Refresh Admin Dashboard
+    </button>
+  </main>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="config.js"></script>
+  <script src="app.js"></script>
+
+  <script>
+    const adminMessage = document.getElementById("adminMessage");
+
+    function showMessage(message, success = false) {
+      adminMessage.textContent = message;
+      adminMessage.hidden = false;
+      adminMessage.className = success
+        ? "message message-success"
+        : "message message-error";
+    }
+
+    function escapeHTML(value) {
+      return String(value ?? "").replace(/[&<>"']/g, function(character) {
+        return {
+          "&": "&amp;",
+          "<": "&lt;",
+          ">": "&gt;",
+          '"': "&quot;",
+          "'": "&#39;"
+        }[character];
+      });
+    }
+
+    function money(value) {
+      return "GH₵" + Number(value || 0).toFixed(2);
+    }
+
+    async function checkAdmin() {
+      const session = await window.CashPlay.getSession();
+
+      if (!session) {
+        window.location.href = "login.html";
+        return false;
+      }
+
+      const result = await window.CashPlay.api("/api/me");
+
+      if (result.error) throw result.error;
+
+      if (!result.data?.profile?.is_admin) {
+        document.querySelector("main").innerHTML =
+          "<h1>Access denied</h1><p>This page is only available to authorized administrators.</p>";
+        return false;
+      }
+
+      return true;
+    }
+
+    async function loadAdmin() {
+      try {
+        const allowed = await checkAdmin();
+        if (!allowed) return;
+
+        const result = await window.CashPlay.adminOverview();
+
+        if (result.error) throw result.error;
+
+        const data = result.data || {};
+
+        document.getElementById("totalUsers").textContent =
+          Number(data.total_users || 0).toLocaleString();
+
+        document.getElementById("pendingSubmissions").textContent =
+          Number(data.pending_submissions || 0).toLocaleString();
+
+        document.getElementById("pendingWithdrawals").textContent =
+          Number(data.pending_withdrawals || 0).toLocaleString();
+
+        await Promise.all([
+          loadOffers(),
+          loadSubmissions(),
+          loadWithdrawals()
+        ]);
+
+      } catch (error) {
+        showMessage(error.message || "Could not load admin dashboard.");
+      }
+    }
+
+    async function loadOffers() {
+      const box = document.getElementById("offersList");
+      const result = await window.CashPlay.adminOffers();
+
+      if (result.error) throw result.error;
+
+      const offers = result.data?.offers || [];
+
+      if (!offers.length) {
+        box.textContent = "No offers created yet.";
+        return;
+      }
+
+      box.innerHTML = offers.map(function(offer) {
+        return `
+          <article class="dashboard-link">
+            <strong>${escapeHTML(offer.title)}</strong>
+            <span>${escapeHTML(offer.description || "")}</span>
+            <span>Status: ${escapeHTML(offer.status)}</span>
+            <button class="button button-secondary offer-status"
+              data-id="${escapeHTML(offer.id)}"
+              data-status="${offer.status === "active" ? "paused" : "active"}">
+              ${offer.status === "active" ? "Pause offer" : "Activate offer"}
+            </button>
+          </article>
+        `;
+      }).join("");
+    }
+
+    async function loadSubmissions() {
+      const box = document.getElementById("submissionsList");
+      const result = await window.CashPlay.adminOverview();
+
+      if (result.error) throw result.error;
+
+      const submissions = result.data?.submissions || [];
+
+      if (!submissions.length) {
+        box.textContent = "No submissions awaiting review.";
+        return;
+      }
+
+      box.innerHTML = submissions.map(function(item) {
+        return `
+          <article class="dashboard-link">
+            <strong>${escapeHTML(item.offer_title || "Activity submission")}</strong>
+            <span>User: ${escapeHTML(item.user_email || item.user_id)}</span>
+            <span>Details: ${escapeHTML(item.proof_text || "")}</span>
+            <span>Status: ${escapeHTML(item.status)}</span>
+            <div>
+              <button class="button button-primary review-submission"
+                data-id="${escapeHTML(item.id)}" data-status="approved">
+                Approve
+              </button>
+              <button class="button button-secondary review-submission"
+                data-id="${escapeHTML(item.id)}" data-status="rejected">
+                Reject
+              </button>
+            </div>
+          </article>
+        `;
+      }).join("");
+    }
+
+    async function loadWithdrawals() {
+      const box = document.getElementById("withdrawalsList");
+      const result = await window.CashPlay.adminOverview();
+
+      if (result.error) throw result.error;
+
+      const withdrawals = result.data?.withdrawals || [];
+
+      if (!withdrawals.length) {
+        box.textContent = "No withdrawals awaiting review.";
+        return;
+      }
+
+      box.innerHTML = withdrawals.map(function(item) {
+        return `
+          <article class="dashboard-link">
+            <strong>${money(item.amount)}</strong>
+            <span>Customer: ${escapeHTML(item.user_email || item.user_id)}</span>
+            <span>Network: ${escapeHTML(item.network)}</span>
+            <span>Phone: ${escapeHTML(item.phone_number)}</span>
+            <span>Account name: ${escapeHTML(item.account_name)}</span>
+            <span>Status: ${escapeHTML(item.status)}</span>
+            <div>
+              <button class="button button-primary review-withdrawal"
+                data-id="${escapeHTML(item.id)}" data-status="approved">
+                Approve
+              </button>
+              <button class="button button-secondary review-withdrawal"
+                data-id="${escapeHTML(item.id)}" data-status="rejected">
+                Reject
+              </button>
+            </div>
+          </article>
+        `;
+      }).join("");
+    }
+
+    document.getElementById("rewardType").addEventListener("change", function() {
+      const cash = this.value === "cash";
+      document.getElementById("cashField").hidden = !cash;
+      document.getElementById("pointsField").hidden = cash;
+      document.getElementById("rewardAmount").required = cash;
+      document.getElementById("rewardPoints").required = !cash;
+    });
+
+    document.getElementById("offerForm").addEventListener("submit", async function(event) {
+      event.preventDefault();
+
+      const type = document.getElementById("rewardType").value;
+
+      const offer = {
+        title: document.getElementById("offerTitle").value.trim(),
+        description: document.getElementById("offerDescription").value.trim(),
+        category: document.getElementById("offerCategory").value.trim(),
+        reward_type: type,
+        reward_points: type === "points"
+          ? Number(document.getElementById("rewardPoints").value)
+          : 0,
+        reward_amount: type === "cash"
+          ? Number(document.getElementById("rewardAmount").value)
+          : 0
+      };
+
+      try {
+        const result = await window.CashPlay.api("/api/admin/offers", {
+          method: "POST",
+          body: offer
+        });
+
+        if (result.error) throw result.error;
+
+        showMessage("Offer created successfully.", true);
+        this.reset();
+        document.getElementById("cashField").hidden = true;
+        document.getElementById("pointsField").hidden = false;
+        await loadAdmin();
+
+      } catch (error) {
+        showMessage(error.message || "Could not create offer.");
+      }
+    });
+
+    document.getElementById("offersList").addEventListener("click", async function(event) {
+      const button = event.target.closest(".offer-status");
+      if (!button) return;
+
+      try {
+        const result = await window.CashPlay.api(
+          "/api/admin/offers/" + encodeURIComponent(button.dataset.id),
+          {
+            method: "PATCH",
+            body: { status: button.dataset.status }
+          }
+        );
+
+        if (result.error) throw result.error;
+
+        showMessage("Offer status updated.", true);
+        await loadOffers();
+
+      } catch (error) {
+        showMessage(error.message || "Could not update offer.");
+      }
+    });
+
+    document.getElementById("submissionsList").addEventListener("click", async function(event) {
+      const button = event.target.closest(".review-submission");
+      if (!button) return;
+
+      const notes = window.prompt("Optional review notes:") || "";
+
+      try {
+        const result = await window.CashPlay.reviewSubmission(
+          button.dataset.id,
+          button.dataset.status,
+          notes
+        );
+
+        if (result.error) throw result.error;
+
+        showMessage("Submission reviewed successfully.", true);
+        await loadAdmin();
+
+      } catch (error) {
+        showMessage(error.message || "Could not review submission.");
+      }
+    });
+
+    document.getElementById("withdrawalsList").addEventListener("click", async function(event) {
+      const button = event.target.closest(".review-withdrawal");
+      if (!button) return;
+
+      let notes = "";
+
+      if (button.dataset.status === "approved") {
+        notes = window.prompt(
+          "Confirm that you have reviewed this request. Payment must still be made manually."
+        );
+
+        if (notes === null) return;
+      } else {
+        notes = window.prompt("Reason for rejecting this withdrawal:");
+
+        if (notes === null) return;
+      }
+
+      try {
+        const result = await window.CashPlay.reviewWithdrawal(
+          button.dataset.id,
+          button.dataset.status,
+          notes
+        );
+
+        if (result.error) throw result.error;
+
+        showMessage("Withdrawal status updated.", true);
+        await loadAdmin();
+
+      } catch (error) {
+        showMessage(error.message || "Could not review withdrawal.");
+      }
+    });
+
+    document.getElementById("refreshAdmin")
+      .addEventListener("click", loadAdmin);
+
+    document.getElementById("logoutButton").addEventListener("click", async function() {
+      await window.CashPlay.logout();
+      window.location.href = "login.html";
+    });
+
+    loadAdmin();
+  </script>
+</body>
+</html>
