@@ -1,0 +1,115 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#047857">
+  <title>My Wallet | CashPlay</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="site-header">
+    <a class="brand" href="index.html">Cash<span>Play</span></a>
+    <a class="button button-secondary" href="dashboard.html">Dashboard</a>
+  </header>
+
+  <main class="container dashboard-page">
+    <section class="page-heading">
+      <h1>My Wallet</h1>
+      <p>View your available cash and pending withdrawals.</p>
+    </section>
+
+    <div id="walletMessage" class="message" role="alert" hidden></div>
+
+    <section class="dashboard-grid">
+      <article class="stat-card">
+        <h3>Available Cash</h3>
+        <p id="availableBalance">GH₵0.00</p>
+      </article>
+
+      <article class="stat-card">
+        <h3>Pending Withdrawals</h3>
+        <p id="pendingBalance">GH₵0.00</p>
+      </article>
+    </section>
+
+    <section class="content-card">
+      <h2>Wallet Information</h2>
+      <p>Your cash balance is separate from your virtual points.</p>
+      <p>Virtual points cannot automatically be converted into cash.</p>
+      <p>Only eligible cash rewards can be withdrawn after review.</p>
+    </section>
+
+    <section class="content-card">
+      <h2>Wallet Actions</h2>
+      <div class="dashboard-links">
+        <a class="dashboard-link" href="withdraw.html">
+          <strong>Request Withdrawal</strong>
+          <span>Submit a Mobile Money withdrawal request.</span>
+        </a>
+
+        <a class="dashboard-link" href="transactions.html">
+          <strong>Transaction History</strong>
+          <span>Review your wallet transactions.</span>
+        </a>
+      </div>
+    </section>
+
+    <button id="refreshWallet" class="button button-primary">
+      Refresh Wallet
+    </button>
+  </main>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="config.js"></script>
+  <script src="app.js"></script>
+
+  <script>
+    const walletMessage = document.getElementById("walletMessage");
+
+    function showWalletMessage(message) {
+      walletMessage.textContent = message;
+      walletMessage.hidden = false;
+    }
+
+    function money(value) {
+      return "GH₵" + Number(value || 0).toFixed(2);
+    }
+
+    async function loadWallet() {
+      walletMessage.hidden = true;
+
+      try {
+        const session = await window.CashPlay.getSession();
+
+        if (!session) {
+          window.location.href = "login.html";
+          return;
+        }
+
+        const result = await window.CashPlay.summary();
+
+        if (result.error) {
+          throw result.error;
+        }
+
+        const wallet = result.data?.wallet || {};
+
+        document.getElementById("availableBalance").textContent =
+          money(wallet.cash_balance);
+
+        document.getElementById("pendingBalance").textContent =
+          money(wallet.pending_balance);
+
+      } catch (error) {
+        showWalletMessage(error.message || "Unable to load wallet.");
+      }
+    }
+
+    document.getElementById("refreshWallet").addEventListener("click", loadWallet);
+
+    loadWallet();
+  </script>
+</body>
+</html>
