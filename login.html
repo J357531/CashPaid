@@ -1,0 +1,113 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#047857">
+  <title>Login | CashPlay</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="site-header">
+    <a class="brand" href="index.html">Cash<span>Play</span></a>
+    <a class="button button-secondary" href="register.html">Create account</a>
+  </header>
+
+  <main class="auth-page">
+    <section class="auth-card">
+      <div class="auth-heading">
+        <h1>Welcome back!</h1>
+        <p>Log in to continue with CashPlay.</p>
+      </div>
+
+      <div id="loginMessage" class="message" role="alert" hidden></div>
+
+      <form id="loginForm">
+        <label for="email">Email address</label>
+        <input
+          id="email"
+          name="email"
+          type="email"
+          placeholder="Enter your email"
+          autocomplete="email"
+          required
+        >
+
+        <label for="password">Password</label>
+        <input
+          id="password"
+          name="password"
+          type="password"
+          placeholder="Enter your password"
+          autocomplete="current-password"
+          minlength="8"
+          required
+        >
+
+        <button id="loginButton" class="button button-primary button-full" type="submit">
+          Log In
+        </button>
+      </form>
+
+      <p class="auth-footer">
+        Don't have an account?
+        <a href="register.html">Create one</a>
+      </p>
+
+      <p class="auth-footer">
+        <a href="index.html">Back to homepage</a>
+      </p>
+    </section>
+  </main>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="config.js"></script>
+  <script src="app.js"></script>
+
+  <script>
+    const loginForm = document.getElementById("loginForm");
+    const loginButton = document.getElementById("loginButton");
+    const loginMessage = document.getElementById("loginMessage");
+
+    function displayLoginMessage(message, success = false) {
+      loginMessage.textContent = message;
+      loginMessage.hidden = false;
+      loginMessage.className = success
+        ? "message message-success"
+        : "message message-error";
+    }
+
+    loginForm.addEventListener("submit", async function(event) {
+      event.preventDefault();
+
+      const email = document.getElementById("email").value.trim();
+      const password = document.getElementById("password").value;
+
+      loginButton.disabled = true;
+      loginButton.textContent = "Logging in...";
+      loginMessage.hidden = true;
+
+      try {
+        if (!window.CashPlay) {
+          throw new Error("The login service could not load. Please refresh and try again.");
+        }
+
+        const result = await window.CashPlay.login(email, password);
+
+        if (result.error) {
+          throw result.error;
+        }
+
+        displayLoginMessage("Login successful. Opening your dashboard...", true);
+
+        window.location.href = "dashboard.html";
+      } catch (error) {
+        displayLoginMessage(error.message || "Login failed. Please check your details.");
+        loginButton.disabled = false;
+        loginButton.textContent = "Log In";
+      }
+    });
+  </script>
+</body>
+</html>
