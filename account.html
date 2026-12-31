@@ -1,0 +1,102 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#047857">
+  <title>My Account | CashPlay</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="site-header">
+    <a class="brand" href="index.html">Cash<span>Play</span></a>
+    <a class="button button-secondary" href="dashboard.html">Dashboard</a>
+  </header>
+
+  <main class="container auth-page">
+    <section class="auth-card">
+      <h1>My Account</h1>
+      <p>View your CashPlay account information.</p>
+
+      <div id="accountMessage" class="message" role="alert" hidden></div>
+
+      <div class="content-card">
+        <p><strong>Full name</strong></p>
+        <p id="fullName">Loading...</p>
+
+        <p><strong>Email address</strong></p>
+        <p id="emailAddress">Loading...</p>
+
+        <p><strong>Account created</strong></p>
+        <p id="createdAt">Loading...</p>
+      </div>
+
+      <div class="form-actions">
+        <a href="delete-account.html" class="button button-secondary button-full">
+          Delete My Account
+        </a>
+
+        <button id="logoutButton" class="button button-primary button-full">
+          Logout
+        </button>
+      </div>
+    </section>
+  </main>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="config.js"></script>
+  <script src="app.js"></script>
+
+  <script>
+    const accountMessage = document.getElementById("accountMessage");
+
+    function showAccountMessage(message) {
+      accountMessage.textContent = message;
+      accountMessage.hidden = false;
+    }
+
+    async function loadAccount() {
+      try {
+        const session = await window.CashPlay.getSession();
+
+        if (!session) {
+          window.location.href = "login.html";
+          return;
+        }
+
+        const result = await window.CashPlay.api("/api/me");
+
+        if (result.error) {
+          throw result.error;
+        }
+
+        const data = result.data || {};
+        const profile = data.profile || {};
+        const user = data.user || {};
+
+        document.getElementById("fullName").textContent =
+          profile.full_name || "Not provided";
+
+        document.getElementById("emailAddress").textContent =
+          user.email || "Not available";
+
+        document.getElementById("createdAt").textContent =
+          user.created_at
+            ? new Date(user.created_at).toLocaleDateString()
+            : "Not available";
+
+      } catch (error) {
+        showAccountMessage(error.message || "Could not load account information.");
+      }
+    }
+
+    document.getElementById("logoutButton").addEventListener("click", async function() {
+      await window.CashPlay.logout();
+      window.location.href = "login.html";
+    });
+
+    loadAccount();
+  </script>
+</body>
+</html>
