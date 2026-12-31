@@ -1,0 +1,187 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#047857">
+  <title>Offers & Challenges | CashPlay</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="site-header">
+    <a class="brand" href="index.html">Cash<span>Play</span></a>
+    <a class="button button-secondary" href="dashboard.html">Dashboard</a>
+  </header>
+
+  <main class="container dashboard-page">
+    <section class="page-heading">
+      <h1>Offers & Challenges</h1>
+      <p>Explore activities and discover available rewards.</p>
+    </section>
+
+    <div id="offersMessage" class="message" role="alert" hidden></div>
+
+    <section class="content-card">
+      <div class="section-heading">
+        <h2>Available Activities</h2>
+        <button id="refreshButton" class="button button-secondary">
+          Refresh
+        </button>
+      </div>
+
+      <div id="offersList" class="dashboard-links">
+        <p>Loading available activities...</p>
+      </div>
+    </section>
+
+    <section class="content-card">
+      <h2>Important Reward Information</h2>
+      <p>
+        Each activity explains whether its reward is virtual points or cash.
+        Cash rewards are subject to verification and approval.
+      </p>
+      <p>
+        Submitting an activity does not guarantee a reward. False or repeated
+        submissions may be rejected.
+      </p>
+      <p>
+        Virtual points are separate from cash and cannot automatically be
+        converted into money.
+      </p>
+    </section>
+  </main>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="config.js"></script>
+  <script src="app.js"></script>
+
+  <script>
+    const offersList = document.getElementById("offersList");
+    const offersMessage = document.getElementById("offersMessage");
+
+    function escapeHTML(value) {
+      return String(value ?? "").replace(/[&<>"']/g, function(character) {
+        return {
+          "&": "&amp;",
+          "<": "&lt;",
+          ">": "&gt;",
+          '"': "&quot;",
+          "'": "&#39;"
+        }[character];
+      });
+    }
+
+    function showOffersMessage(message) {
+      offersMessage.textContent = message;
+      offersMessage.hidden = false;
+    }
+
+    async function loadOffers() {
+      offersMessage.hidden = true;
+      offersList.innerHTML = "<p>Loading available activities...</p>";
+
+      try {
+        const session = await window.CashPlay.getSession();
+
+        if (!session) {
+          window.location.href = "login.html";
+          return;
+        }
+
+        const result = await window.CashPlay.offers();
+
+        if (result.error) {
+          throw result.error;
+        }
+
+        const offers = result.data?.offers || [];
+
+        if (!offers.length) {
+          offersList.innerHTML =
+            "<p>No activities are available right now. Please check again later.</p>";
+          return;
+        }
+
+        offersList.innerHTML = offers.map(function(offer) {
+          const rewardType =
+            offer.reward_type === "cash" ? "Cash reward" : "Virtual points";
+
+          const rewardAmount =
+            offer.reward_type === "cash"
+              ? "GH₵" + Number(offer.reward_amount || 0).toFixed(2)
+              : Number(offer.reward_points || 0).toLocaleString() + " points";
+
+          return `
+            <article class="dashboard-link">
+              <strong>${escapeHTML(offer.title)}</strong>
+              <span>${escapeHTML(offer.description || "Complete this activity and submit it for review.")}</span>
+              <span><strong>Reward:</strong> ${escapeHTML(rewardAmount)} (${rewardType})</span>
+              <span><strong>Category:</strong> ${escapeHTML(offer.category || "General")}</span>
+              <button
+                class="button button-primary submit-offer"
+                data-offer-id="${escapeHTML(offer.id)}"
+                type="button"
+              >
+                Submit Activity
+              </button>
+            </article>
+          `;
+        }).join("");
+
+      } catch (error) {
+        offersList.innerHTML = "<p>Unable to load activities.</p>";
+        showOffersMessage(error.message || "Could not load offers.");
+      }
+    }
+
+    offersList.addEventListener("click", async function(event) {
+      const button = event.target.closest(".submit-offer");
+
+      if (!button) return;
+
+      const offerId = button.dataset.offerId;
+
+      const submission = window.prompt(
+        "Describe how you completed this activity. Include any required proof or reference."
+      );
+
+      if (submission === null) return;
+
+      if (!submission.trim()) {
+        showOffersMessage("Please enter your activity details before submitting.");
+        return;
+      }
+
+      button.disabled = true;
+      button.textContent = "Submitting...";
+
+      try {
+        const result = await window.CashPlay.submitOffer(
+          offerId,
+          submission.trim()
+        );
+
+        if (result.error) {
+          throw result.error;
+        }
+
+        showOffersMessage(
+          result.data?.message || "Your submission has been sent for review."
+        );
+
+      } catch (error) {
+        showOffersMessage(error.message || "Submission failed.");
+      } finally {
+        button.disabled = false;
+        button.textContent = "Submit Activity";
+      }
+    });
+
+    document.getElementById("refreshButton")
+      .addEventListener("click", loadOffers);
+
+    loadOffers();
+  </script>
+</body>
+</html>
